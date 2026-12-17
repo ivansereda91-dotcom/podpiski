@@ -35,7 +35,7 @@ h1{font-size:clamp(40px,11vw,64px);line-height:.95;font-weight:800;letter-spacin
 .sub{text-align:center;color:var(--mute);margin:0 0 24px}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
 .tile{border:1.5px solid var(--line);border-radius:16px;padding:12px 12px 14px;min-height:108px;display:flex;flex-direction:column;justify-content:space-between}
-.tile .num{font-size:clamp(26px,8vw,44px);line-height:1}
+.tile .num{font-size:clamp(20px,6.2vw,40px);line-height:1;white-space:nowrap}
 .t1{background:var(--y)}.t2{background:var(--b)}.t3{background:var(--dk);color:#f6ecdf;border-color:var(--dk);transform:rotate(1.2deg)}
 </style>
 <h1>трекер<br>подписок</h1>
@@ -59,8 +59,10 @@ h1{font-size:clamp(40px,11vw,64px);line-height:.95;font-weight:800;letter-spacin
 .cx.on{background:var(--dk);color:#f6ecdf}
 .off .nm b,.off .pr{text-decoration:line-through;opacity:.55}
 .empty{color:var(--mute);padding:14px 0}
+.bk{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--chip);margin-left:6px;vertical-align:1px}
 .week .row .pr{font-size:16px}
 </style>
+<section class="box" id="banksBox"><h2>По банкам в месяц</h2><div id="banks"></div></section>
 <section class="box week"><h2>Спишется на этой неделе</h2><div id="week"></div></section>
 <section class="box"><h2>Все подписки</h2><div id="list"></div></section>
 
@@ -92,6 +94,7 @@ input,select{width:100%;min-height:44px;border:1.5px solid var(--line);border-ra
   <div><label for="fPrice">Цена, €</label><input id="fPrice" type="number" step="0.01" min="0" inputmode="decimal" required></div>
   <div><label for="fCycle">Период</label><select id="fCycle"><option value="m">в месяц</option><option value="y">в год</option><option value="w">в неделю</option></select></div>
  </div>
+ <label for="fBank">Банк / карта</label><input id="fBank" list="banks" maxlength="30" placeholder="bourso, револют…"><datalist id="banks"><option value="bourso"><option value="револют"><option value="Фридом"></datalist>
  <label for="fNext">Следующее списание</label><input id="fNext" type="date" required>
  <div class="acts"><button type="button" class="del" id="dDel">Удалить</button><button type="button" id="dCancel">Отмена</button><button class="main" id="dSave">Сохранить</button></div>
 </form></dialog>
@@ -114,28 +117,34 @@ function render(){
  const act=subs.filter(s=>!s.cancel),m=act.reduce((a,s)=>a+monthly(s),0),sv=subs.filter(s=>s.cancel).reduce((a,s)=>a+monthly(s)*12,0);
  $('sMonth').textContent=eur(m);$('sYear').textContent=eur(m*12);$('sSave').textContent=eur(sv);
  const sorted=[...subs].sort((a,b)=>nextDate(a)-nextDate(b));
- const row=(s,w)=>`<div class="row${s.cancel?' off':''}"><span class="ic">${esc(s.name.trim()[0]?.toLowerCase()||'?')}</span><button class="nm" data-e="${esc(s.id)}"><b>${esc(s.name)}</b><small>${w?fmtD(nextDate(s)):'списание '+fmtD(nextDate(s))}</small></button>${w?'':`<button class="cx${s.cancel?' on':''}" data-c="${esc(s.id)}">${s.cancel?'отменяю':'хочу отменить'}</button>`}<span class="pr">${eur(s.price)}${w?'':`<small style="font-size:12px;opacity:.6">${cyc[s.cycle]}</small>`}</span></div>`;
+ const row=(s,w)=>`<div class="row${s.cancel?' off':''}"><span class="ic">${esc(s.name.trim()[0]?.toLowerCase()||'?')}</span><button class="nm" data-e="${esc(s.id)}"><b>${esc(s.name)}</b><small>${w?fmtD(nextDate(s)):'списание '+fmtD(nextDate(s))}${s.bank?`<span class="bk">${esc(s.bank)}</span>`:''}</small></button>${w?'':`<button class="cx${s.cancel?' on':''}" data-c="${esc(s.id)}">${s.cancel?'отменяю':'хочу отменить'}</button>`}<span class="pr">${eur(s.price)}${w?'':`<small style="font-size:12px;opacity:.6">${cyc[s.cycle]}</small>`}</span></div>`;
  $('list').innerHTML=sorted.length?sorted.map(s=>row(s)).join(''):'<p class="empty">Пока пусто — добавь первую подписку или нажми на готовую ниже.</p>';
  const lim=new Date(today());lim.setDate(lim.getDate()+7);
  const wk=sorted.filter(s=>!s.cancel&&nextDate(s)<lim);
  $('week').innerHTML=wk.length?wk.map(s=>row(s,1)).join('')+`<div class="row"><span style="flex:1"><b>Итого за неделю</b></span><span class="pr">${eur(wk.reduce((a,s)=>a+s.price,0))}</span></div>`:'<p class="empty">На этой неделе ничего не спишется.</p>';
+ const bm={};act.forEach(s=>{const k=s.bank||'без банка';bm[k]=(bm[k]||0)+monthly(s)});const bl=Object.entries(bm).sort((a,b)=>b[1]-a[1]);
+ $('banks').innerHTML=bl.length?bl.map(([k,v])=>`<div class="row"><span style="flex:1">${esc(k)}</span><span class="pr">${eur(v)}</span></div>`).join(''):'<p class="empty">Пока нет подписок.</p>';
  $('presets').innerHTML=PRE.filter(p=>!subs.some(s=>s.name.toLowerCase()===p[0].toLowerCase())).map(p=>`<button data-p="${esc(p[0])}">+ ${esc(p[0])}</button>`).join('');
 }
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(subs))}catch(e){}}
 async function put(s){if(db){try{await db.doc('subs/'+s.id).set(s)}catch(e){$('status').textContent='Не удалось сохранить: '+e.message}}else saveLocal()}
 async function del(id){if(db){try{await db.doc('subs/'+id).delete()}catch(e){}}else saveLocal()}
 function upsert(s){const i=subs.findIndex(x=>x.id===s.id);i<0?subs.push(s):subs[i]=s;render();put(s)}
-function openDlg(s){editing=s||null;$('dTitle').textContent=s?'Изменить':'Новая подписка';$('fName').value=s?.name||'';$('fPrice').value=s?.price??'';$('fCycle').value=s?.cycle||'m';$('fNext').value=s?.next||iso(today());$('dDel').hidden=!s;$('dlg').showModal()}
+function openDlg(s){editing=s||null;$('dTitle').textContent=s?'Изменить':'Новая подписка';$('fName').value=s?.name||'';$('fPrice').value=s?.price??'';$('fCycle').value=s?.cycle||'m';$('fNext').value=s?.next||iso(today());$('fBank').value=s?.bank||'';$('dDel').hidden=!s;$('dlg').showModal()}
 $('addBtn').onclick=()=>openDlg();
 $('dCancel').onclick=()=>$('dlg').close();
 $('dDel').onclick=()=>{const id=editing.id;subs=subs.filter(s=>s.id!==id);render();del(id);$('dlg').close()};
 $('frm').addEventListener('submit',e=>{e.preventDefault();const p=parseFloat($('fPrice').value);if(!$('fName').value.trim()||isNaN(p))return;
- upsert({id:editing?.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:$('fName').value.trim(),price:p,cycle:$('fCycle').value,next:$('fNext').value,cancel:editing?.cancel||false});$('dlg').close()});
+ upsert({id:editing?.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:$('fName').value.trim(),price:p,cycle:$('fCycle').value,next:$('fNext').value,bank:$('fBank').value.trim(),cancel:editing?.cancel||false});$('dlg').close()});
 document.addEventListener('click',e=>{const t=e.target.closest('[data-e],[data-c],[data-p]');if(!t)return;
  if(t.dataset.e)openDlg(subs.find(s=>s.id===t.dataset.e));
  else if(t.dataset.c){const s={...subs.find(x=>x.id===t.dataset.c)};s.cancel=!s.cancel;upsert(s)}
  else if(t.dataset.p){const p=PRE.find(x=>x[0]===t.dataset.p);openDlg(null);$('fName').value=p[0];$('fPrice').value=p[1]}});
-function local(){try{subs=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){subs=[]}render();$('status').textContent=''}
+const SEED=[["Apple", 6.99, 18, "bourso"], ["Apple", 4.49, 1, "револют"], ["Интернет", 49.99, 9, "bourso"], ["Кофе", 49, 23, "Фридом"], ["ИИ", 22, 25, "bourso"], ["Электричество", 87.11, 27, "bourso"], ["PS", 13.99, 19, "револют"], ["Дисней", 6.99, 25, "револют"], ["Столовая школа", 70, 1, ""], ["Обучение", 300, 10, "bourso"], ["YouTube", 12.99, 13, "револют"], ["Телефон", 29.99, 12, "револют"], ["Страховка", 25.26, 9, "револют"], ["Квартира", 1150, 5, "bourso"], ["ИИ", 22, 5, "bourso"], ["Телефон", 20.99, 7, "bourso"], ["Apple", 9.99, 2, "револют"], ["HP", 10, 1, "револют"]];
+function local(){let raw=null;try{raw=localStorage.getItem(LS)}catch(e){}
+ try{subs=JSON.parse(raw||'[]')}catch(e){subs=[]}
+ if(!subs.length){subs=SEED.map((x,i)=>({id:'s'+i,name:x[0],price:x[1],cycle:'m',next:'2026-12-'+String(x[2]).padStart(2,'0'),bank:x[3],cancel:false}));saveLocal()}
+ render();$('status').textContent=''}
 local();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
