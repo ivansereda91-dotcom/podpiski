@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Трекер подписок</title>
+<meta name="description" content="Трекер подписок: сколько уходит на сервисы в месяц и в год, что спишется на этой неделе и сколько можно сэкономить, если отменить лишнее. Список подписок с ценой, периодом и датой списания, карточки с итогами на тёплом бежевом фоне. Похоже на менеджер подписок или бюджет регулярных платежей.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#efe7d8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Подписки">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700;800&family=PT+Serif:wght@400;700&family=PT+Mono&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#efe7d8,#1d1712);--card:light-dark(#fbf8ef,#2a221b);--ink:light-dark(#1c1410,#f3ebde);--mute:light-dark(#6e6258,#b5a898);--line:light-dark(#1c1410,#8a7c6c);--y:light-dark(#f3f3b4,#4a4a1e);--b:light-dark(#bfe0fb,#1f3c55);--dk:#2b1812;--chip:light-dark(#e4ddcf,#3a2f26)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Onest,system-ui,sans-serif;overflow-x:clip}
+main{max-width:720px;margin:0 auto;padding:calc(28px + env(safe-area-inset-top)) 16px calc(60px + env(safe-area-inset-bottom))}
+.num{font-family:"PT Serif",Georgia,serif;font-weight:400}
+.lbl{font:12px "PT Mono",monospace;color:inherit;opacity:.8}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);padding:0 16px}
+:focus-visible{outline:3px solid #3b7bd8;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+h1{font-size:clamp(40px,11vw,64px);line-height:.95;font-weight:800;letter-spacing:-.03em;margin:0 0 6px;text-align:center}
+.sub{text-align:center;color:var(--mute);margin:0 0 24px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.tile{border:1.5px solid var(--line);border-radius:16px;padding:12px 12px 14px;min-height:108px;display:flex;flex-direction:column;justify-content:space-between}
+.tile .num{font-size:clamp(26px,8vw,44px);line-height:1}
+.t1{background:var(--y)}.t2{background:var(--b)}.t3{background:var(--dk);color:#f6ecdf;border-color:var(--dk);transform:rotate(1.2deg)}
+</style>
+<h1>трекер<br>подписок</h1>
+<p class="sub">сколько уходит в месяц и что спишется на этой неделе</p>
+<div class="tiles">
+ <div class="tile t1"><span class="lbl">в месяц</span><span class="num" id="sMonth">—</span></div>
+ <div class="tile t2"><span class="lbl">в год</span><span class="num" id="sYear">—</span></div>
+ <div class="tile t3"><span class="lbl">сэкономишь за год</span><span class="num" id="sSave">—</span></div>
+</div>
+
+<style>
+.box{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:6px 14px;margin-bottom:16px}
+.box h2{font-size:15px;font-weight:700;margin:10px 0 4px}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1.5px solid var(--line)}
+.row:first-of-type{border-top:0}
+.ic{flex:none;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;font-weight:800;font-size:14px;background:var(--b);color:#1c1410}
+.nm{flex:1;cursor:pointer;background:none;border:0;padding:0;text-align:left;min-height:44px}
+.nm b{font-weight:500;display:block}.nm small{color:var(--mute);font-size:13px}
+.pr{font-family:"PT Serif",serif;font-size:18px;white-space:nowrap}
+.cx{flex:none;min-height:34px;font-size:12px;padding:0 10px;border-radius:99px;background:var(--chip);border:0}
+.cx.on{background:var(--dk);color:#f6ecdf}
+.off .nm b,.off .pr{text-decoration:line-through;opacity:.55}
+.empty{color:var(--mute);padding:14px 0}
+.week .row .pr{font-size:16px}
+</style>
+<section class="box week"><h2>Спишется на этой неделе</h2><div id="week"></div></section>
+<section class="box"><h2>Все подписки</h2><div id="list"></div></section>
+
+<style>
+.add{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.add button{flex:1 1 auto}
+.main{background:var(--dk);color:#f6ecdf;border-color:var(--dk);font-weight:700}
+.presets{display:flex;gap:6px;flex-wrap:wrap}
+.presets button{min-height:36px;font-size:14px;border-radius:99px;padding:0 12px;background:var(--chip);border:0}
+.note{font-size:13px;color:var(--mute);margin-top:18px}
+dialog{border:1.5px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);width:min(440px,94vw);padding:18px}
+dialog::backdrop{background:#0007}
+dialog h3{margin:0 0 12px;font-size:20px}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+input,select{width:100%;min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.acts{display:flex;gap:8px;margin-top:16px}.acts .del{margin-right:auto;color:#c0392b;border-color:#c0392b}
+.status{font-size:13px;color:var(--mute);text-align:center;min-height:20px}
+</style>
+<div class="add"><button class="main" id="addBtn">+ Добавить подписку</button></div>
+<div class="presets" id="presets"></div>
+<p class="note">Нажми на подписку, чтобы изменить цену или дату. «Хочу отменить» убирает её из сумм и показывает экономию.</p>
+<p class="status" id="status">Загружаю…</p>
+
+<dialog id="dlg"><form id="frm" method="dialog">
+ <h3 id="dTitle">Подписка</h3>
+ <label for="fName">Название</label><input id="fName" required maxlength="40">
+ <div class="two">
+  <div><label for="fPrice">Цена, €</label><input id="fPrice" type="number" step="0.01" min="0" inputmode="decimal" required></div>
+  <div><label for="fCycle">Период</label><select id="fCycle"><option value="m">в месяц</option><option value="y">в год</option><option value="w">в неделю</option></select></div>
+ </div>
+ <label for="fNext">Следующее списание</label><input id="fNext" type="date" required>
+ <div class="acts"><button type="button" class="del" id="dDel">Удалить</button><button type="button" id="dCancel">Отмена</button><button class="main" id="dSave">Сохранить</button></div>
+</form></dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const PRE=[["Claude",20],["Netflix",13.49],["Spotify",11.12],["YouTube Premium",12.99],["iCloud+",2.99],["ChatGPT",23],["Canal+",22.99],["Deezer",11.99],["Midjourney",10],["Figma",15]];
+let subs=[],db=null,editing=null,LS="subs-tracker-v1";
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const eur=v=>v.toLocaleString('ru-RU',{style:'currency',currency:'EUR',maximumFractionDigits:v>=100?0:2});
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const monthly=s=>s.cycle==='y'?s.price/12:s.cycle==='w'?s.price*52/12:s.price;
+function nextDate(s){let d=parse(s.next);const t=today();let g=0;while(d<t&&g++<600){if(s.cycle==='y')d.setFullYear(d.getFullYear()+1);else if(s.cycle==='w')d.setDate(d.getDate()+7);else{const day=parse(s.next).getDate();d=new Date(d.getFullYear(),d.getMonth()+1,1);d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()))}}return d}
+const fmtD=d=>{const n=Math.round((d-today())/864e5);return n===0?'сегодня':n===1?'завтра':d.toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'short'})};
+const cyc={m:'/мес',y:'/год',w:'/нед'};
+function render(){
+ const act=subs.filter(s=>!s.cancel),m=act.reduce((a,s)=>a+monthly(s),0),sv=subs.filter(s=>s.cancel).reduce((a,s)=>a+monthly(s)*12,0);
+ $('sMonth').textContent=eur(m);$('sYear').textContent=eur(m*12);$('sSave').textContent=eur(sv);
+ const sorted=[...subs].sort((a,b)=>nextDate(a)-nextDate(b));
+ const row=(s,w)=>`<div class="row${s.cancel?' off':''}"><span class="ic">${esc(s.name.trim()[0]?.toLowerCase()||'?')}</span><button class="nm" data-e="${esc(s.id)}"><b>${esc(s.name)}</b><small>${w?fmtD(nextDate(s)):'списание '+fmtD(nextDate(s))}</small></button>${w?'':`<button class="cx${s.cancel?' on':''}" data-c="${esc(s.id)}">${s.cancel?'отменяю':'хочу отменить'}</button>`}<span class="pr">${eur(s.price)}${w?'':`<small style="font-size:12px;opacity:.6">${cyc[s.cycle]}</small>`}</span></div>`;
+ $('list').innerHTML=sorted.length?sorted.map(s=>row(s)).join(''):'<p class="empty">Пока пусто — добавь первую подписку или нажми на готовую ниже.</p>';
+ const lim=new Date(today());lim.setDate(lim.getDate()+7);
+ const wk=sorted.filter(s=>!s.cancel&&nextDate(s)<lim);
+ $('week').innerHTML=wk.length?wk.map(s=>row(s,1)).join('')+`<div class="row"><span style="flex:1"><b>Итого за неделю</b></span><span class="pr">${eur(wk.reduce((a,s)=>a+s.price,0))}</span></div>`:'<p class="empty">На этой неделе ничего не спишется.</p>';
+ $('presets').innerHTML=PRE.filter(p=>!subs.some(s=>s.name.toLowerCase()===p[0].toLowerCase())).map(p=>`<button data-p="${esc(p[0])}">+ ${esc(p[0])}</button>`).join('');
+}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(subs))}catch(e){}}
+async function put(s){if(db){try{await db.doc('subs/'+s.id).set(s)}catch(e){$('status').textContent='Не удалось сохранить: '+e.message}}else saveLocal()}
+async function del(id){if(db){try{await db.doc('subs/'+id).delete()}catch(e){}}else saveLocal()}
+function upsert(s){const i=subs.findIndex(x=>x.id===s.id);i<0?subs.push(s):subs[i]=s;render();put(s)}
+function openDlg(s){editing=s||null;$('dTitle').textContent=s?'Изменить':'Новая подписка';$('fName').value=s?.name||'';$('fPrice').value=s?.price??'';$('fCycle').value=s?.cycle||'m';$('fNext').value=s?.next||iso(today());$('dDel').hidden=!s;$('dlg').showModal()}
+$('addBtn').onclick=()=>openDlg();
+$('dCancel').onclick=()=>$('dlg').close();
+$('dDel').onclick=()=>{const id=editing.id;subs=subs.filter(s=>s.id!==id);render();del(id);$('dlg').close()};
+$('frm').addEventListener('submit',e=>{e.preventDefault();const p=parseFloat($('fPrice').value);if(!$('fName').value.trim()||isNaN(p))return;
+ upsert({id:editing?.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:$('fName').value.trim(),price:p,cycle:$('fCycle').value,next:$('fNext').value,cancel:editing?.cancel||false});$('dlg').close()});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-e],[data-c],[data-p]');if(!t)return;
+ if(t.dataset.e)openDlg(subs.find(s=>s.id===t.dataset.e));
+ else if(t.dataset.c){const s={...subs.find(x=>x.id===t.dataset.c)};s.cancel=!s.cancel;upsert(s)}
+ else if(t.dataset.p){const p=PRE.find(x=>x[0]===t.dataset.p);openDlg(null);$('fName').value=p[0];$('fPrice').value=p[1]}});
+function local(){try{subs=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){subs=[]}render();$('status').textContent=''}
+local();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</main>
+</body>
+</html>
